@@ -1,0 +1,59 @@
+@if (currentObjectType === EDGE) {
+  <div class="vjs-inspector-section"><div>Requirement</div><vjs-edge-type propertyName="type"/></div>
+  <div class="vjs-inspector-section"><div>Label</div><input type="text" vjs-att="label"/></div>
+} @else if (currentObjectType === NODE || currentObjectType === GROUP) {
+  @let data = currentObj.data;
+  <div class="vjs-inspector-section">
+    <div>Name</div>
+    @if (currentType === 'textAnnotation') {
+      <textarea vjs-att="label" rows="3"></textarea>
+    } @else {
+      <input type="text" vjs-att="label" vjs-focus="true"/>
+    }
+  </div>
+  <div class="vjs-inspector-section">
+    @switch (currentType) {
+      @case ('decision') {
+        <div>Decision Logic</div>
+        <div class="vjs-dmn-radio-group">
+          @for (logic of logicTypes; track logic.id) {
+            <label class="vjs-dmn-radio-option"><input type="radio" name="logic" [checked]="data['logicType'] === logic.id" (change)="setLogic(logic.id)"/>{{logic.label}}</label>
+          }
+        </div>
+        @if (data['logicType'] === 'decisionTable' || data['logicType'] === 'literalExpression') {
+          <button class="vjs-dmn-btn is-primary vjs-dmn-full-btn" (click)="openLogic.emit(currentObj.id)">Edit {{data['logicType'] === 'decisionTable' ? 'Decision Table' : 'Expression'}}</button>
+        }
+        @if (results()[currentObj.id]; as result) {
+          <div class="vjs-dmn-eval-box">Evaluated Value <strong>{{display(result.value)}}</strong></div>
+        }
+      }
+      @case ('inputData') {
+        <label class="vjs-dmn-insp-field">Variable name<input type="text" vjs-att="variableName"/></label>
+        <label class="vjs-dmn-insp-field">Type
+          <select [ngModel]="data['dataType']" (ngModelChange)="setType($event)">
+            @for (type of types; track type) { <option [value]="type">{{type}}</option> }
+          </select>
+        </label>
+        <label class="vjs-dmn-insp-field">Test value
+          @if (data['dataType'] === 'boolean') {
+            <select [ngModel]="data['testValue']" (ngModelChange)="model().updateNode(currentObj.id, {testValue: $event})">
+              <option [ngValue]="true">true</option><option [ngValue]="false">false</option>
+            </select>
+          } @else {
+            <input [type]="data['dataType'] === 'string' ? 'text' : data['dataType']" vjs-att="testValue"/>
+          }
+        </label>
+      }
+      @case ('decisionService') {
+        <label>Divider<input type="range" min="0.25" max="0.75" step="0.01" [ngModel]="data['dividerRatio']" (ngModelChange)="model().updateGroup(currentObj.id, {dividerRatio: $event})"/></label>
+      }
+      @case ('bkm') { <div>Expression</div><textarea vjs-att="expression"></textarea> }
+      @case ('knowledgeSource') { <div>Authority type</div><input type="text" vjs-att="authorityType"/> }
+    }
+  </div>
+  <div class="vjs-inspector-section">
+    @for (color of ['fill', 'outline', 'color']; track color) {
+      <div class="vjs-dmn-color-row">{{color === 'color' ? 'Text' : color}} <vjs-color [propertyName]="color" [maxColors]="6"/></div>
+    }
+  </div>
+}

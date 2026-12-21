@@ -1,0 +1,123 @@
+<div class="vjs-dmn-shell">
+  <header class="vjs-dmn-topbar">
+    <div class="vjs-dmn-brand">
+      <span class="vjs-dmn-brand-badge">DMN 1.3</span>
+      <input class="vjs-dmn-brand-title-input" [(ngModel)]="name" aria-label="Diagram name"/>
+    </div>
+    <nav class="vjs-dmn-tabs" aria-label="DMN views">
+      <button class="vjs-dmn-tab" [class.is-active]="!view()" (click)="open('')">DRD Canvas</button>
+      @for (d of decisions(); track d.id) {
+        @if (d.logicType === 'decisionTable' || d.logicType === 'literalExpression') {
+          <button class="vjs-dmn-tab" [class.is-active]="view() === d.id" (click)="open(d.id)">
+            <span class="vjs-dmn-tab-dot" [class.is-table]="d.logicType === 'decisionTable'" [class.is-expr]="d.logicType === 'literalExpression'"></span>{{d.label}}
+          </button>
+        }
+      }
+    </nav>
+    <div class="vjs-dmn-topbar-actions">
+      @if (view()) {
+        <button class="vjs-dmn-btn" (click)="model().undo()">Undo</button>
+        <button class="vjs-dmn-btn" (click)="model().redo()">Redo</button>
+      }
+      <button class="vjs-dmn-btn" [class.is-sim-active]="simulating()" (click)="simulating.set(!simulating())">
+        <span class="vjs-dmn-sim-indicator"></span>{{simulating() ? 'Simulating' : 'Simulate'}}
+      </button>
+      <input #file type="file" hidden accept=".dmn,.xml" (change)="load(file)"/>
+      <button class="vjs-dmn-btn" (click)="file.click()">Import .dmn</button>
+      <button class="vjs-dmn-btn is-primary" (click)="download()">Export .dmn</button>
+    </div>
+  </header>
+  <div class="vjs-dmn-body">
+    <div class="vjs-dmn-drd-layout" [class.is-hidden]="!!active()">
+      <aside class="vjs-dmn-palette">
+        <vjs-shape-palette layout="list" [dataGenerator]="generate"/>
+      </aside>
+      <div class="vjs-dmn-canvas">
+        <vjs-surface [options]="options" [modelOptions]="modelOptions" url="/dataset.json">
+          <vjs-controls/>
+          <vjs-export-controls [imageOptions]="imageOptions"/>
+          <vjs-miniview/>
+        </vjs-surface>
+        @if (selected(); as vertex) {
+          <dmn-context-pad [vertex]="vertex" [revision]="graph()" (open)="open($event)" (rename)="rename($event)"/>
+        }
+        @if (simulating()) {
+          <div class="vjs-dmn-sim-tray">
+            <div class="vjs-dmn-sim-tray-section">
+              <div class="vjs-dmn-sim-tray-heading">Inputs</div>
+              <div class="vjs-dmn-sim-inputs">
+                @for (n of inputs(); track n.id) {
+                  <label class="vjs-dmn-sim-input-chip"><span>{{n.label}}</span>
+                    @if (n.dataType === 'boolean') {
+                      <select [ngModel]="n.testValue" (ngModelChange)="model().updateNode(n.id, {testValue: $event})">
+                        <option [ngValue]="true">true</option><option [ngValue]="false">false</option>
+                      </select>
+                    } @else {
+                      <input [type]="n.dataType === 'number' || n.dataType === 'date' ? n.dataType : 'text'"
+                             [ngModel]="n.testValue" (ngModelChange)="model().updateNode(n.id, {testValue: $event})"/>
+                    }
+                  </label>
+                }
+              </div>
+            </div>
+            <div class="vjs-dmn-sim-tray-divider"></div>
+            <div class="vjs-dmn-sim-tray-section">
+              <div class="vjs-dmn-sim-tray-heading">Live Decision Outputs</div>
+              <div class="vjs-dmn-sim-outputs">
+                @for (d of decisions(); track d.id) {
+                  <button class="vjs-dmn-sim-output-chip" (click)="open(d.id)">
+                    <span class="vjs-dmn-sim-output-name">{{d.label}}</span>
+                    <strong class="vjs-dmn-sim-output-val">{{display(results()[d.id]?.value)}}</strong>
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+      <aside class="vjs-dmn-rhs">
+        <dmn-inspector class="vjs-dmn-inspector" [results]="results()" (openLogic)="open($event)"/>
+      </aside>
+    </div>
+    @if (active(); as d) {
+      @if (d.logicType === 'decisionTable') {
+        <dmn-decision-table [label]="d.label" [table]="table()" [upstream]="upstream()" [evaluation]="results()[d.id]"
+                            (back)="open('')" (changed)="model().updateNode(d.id, {decisionTable: $event})"/>
+      } @else if (d.logicType === 'literalExpression') {
+        @let expr = expression();
+        <div class="vjs-dmn-logic-view">
+          <header class="vjs-dmn-logic-header">
+            <div class="vjs-dmn-logic-title-group">
+              <button class="vjs-dmn-back-btn" (click)="open('')">← DRD</button>
+              <div><div class="vjs-dmn-logic-eyebrow">Literal Expression (FEEL)</div><h2 class="vjs-dmn-logic-title">{{d.label}}</h2></div>
+            </div>
+          </header>
+          <div class="vjs-dmn-expr-card">
+            <div class="vjs-dmn-expr-meta-row">
+              <label class="vjs-dmn-field">Output Variable<input [ngModel]="expr.variableName" (ngModelChange)="changeExpression({variableName: $event})"/></label>
+              <label class="vjs-dmn-field">Data Type
+                <select [ngModel]="expr.typeRef" (ngModelChange)="changeExpression({typeRef: $event})">
+                  @for (type of types; track type) { <option [value]="type">{{type}}</option> }
+                </select>
+              </label>
+            </div>
+            <div class="vjs-dmn-var-chips">
+              @for (v of upstream(); track v.id) {
+                <button class="vjs-dmn-var-chip" (click)="changeExpression({text: (expr.text + ' ' + v.expression).trimStart()})">
+                  {{v.expression}} @if (simulating()) { <span class="vjs-dmn-var-chip-val">= {{display(v.value)}}</span> }
+                </button>
+              }
+            </div>
+            <label class="vjs-dmn-field vjs-dmn-expr-editor-wrap">FEEL Expression
+              <textarea class="vjs-dmn-expr-textarea" [ngModel]="expr.text" (ngModelChange)="changeExpression({text: $event})"></textarea>
+            </label>
+            @if (simulating()) {
+              <div class="vjs-dmn-sim-banner"><span class="vjs-dmn-sim-pill">Evaluated Output</span>{{display(results()[d.id]?.value)}}</div>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+  @if (message()) { <div class="vjs-dmn-toast" role="status">{{message()}}</div> }
+</div>

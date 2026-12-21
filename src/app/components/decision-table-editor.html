@@ -1,0 +1,112 @@
+@let t = table();
+<div class="vjs-dmn-logic-view">
+  <header class="vjs-dmn-logic-header">
+    <div class="vjs-dmn-logic-title-group">
+      <button class="vjs-dmn-back-btn" (click)="back.emit()">← DRD</button>
+      <div><div class="vjs-dmn-logic-eyebrow">Decision Table</div><h2 class="vjs-dmn-logic-title">{{label()}}</h2></div>
+    </div>
+    <div class="vjs-dmn-logic-controls">
+      <label class="vjs-dmn-hit-policy-picker" [title]="policy().description">Hit Policy
+        <select [ngModel]="t.hitPolicy" (ngModelChange)="changePolicy($event)">
+          @for (p of policies; track p.name) { <option [value]="p.name">{{p.label}}</option> }
+        </select>
+      </label>
+      <button class="vjs-dmn-btn" (click)="addInput()">+ Expression Column</button>
+      <button class="vjs-dmn-btn" (click)="addOutput()">+ Output</button>
+      <button class="vjs-dmn-btn is-primary" (click)="addRule()">+ Rule</button>
+    </div>
+  </header>
+  @if (available().length) {
+    <div class="vjs-dmn-var-chips">
+      <span class="vjs-dmn-var-chips-label">Connected on DRD (not in table)</span>
+      @for (v of available(); track v.id) {
+        <button class="vjs-dmn-var-chip" (click)="addInput(v)">+ {{v.label}}</button>
+      }
+    </div>
+  }
+  @if (evaluation(); as result) {
+    <div class="vjs-dmn-sim-banner" aria-live="polite">
+      <span class="vjs-dmn-sim-pill">Live Evaluation</span>
+      <div class="vjs-dmn-sim-summary">Result <strong>{{display(result.value)}}</strong>
+        Matched rules <strong>{{matched().size}}</strong>
+        @if (result.warning) { <strong>{{result.warning}}</strong> }
+      </div>
+    </div>
+  }
+  <div class="vjs-dmn-table-scroll">
+    <table class="vjs-dmn-table" [attr.aria-label]="label()">
+      <thead>
+        <tr class="vjs-dmn-table-group-row">
+          <th class="vjs-dmn-col-hit" rowspan="2" [title]="policy().description"><span class="vjs-dmn-hit-badge">{{policy().code}}</span></th>
+          <th class="vjs-dmn-group-input" [attr.colspan]="t.inputs.length">When (Inputs)</th>
+          <th class="vjs-dmn-group-output" [attr.colspan]="t.outputs.length">Then (Outputs)</th>
+          <th class="vjs-dmn-group-ann" rowspan="2">Annotations</th>
+          <th class="vjs-dmn-col-actions" rowspan="2">Actions</th>
+        </tr>
+        <tr>
+          @for (col of t.inputs; track col.id; let i = $index) {
+            @let source = sources().get(col.sourceNodeId || '');
+            <th class="vjs-dmn-col-input">
+              <div class="vjs-dmn-col-header-cell">
+                @if (source) {
+                  <div class="vjs-dmn-col-linked-title"><span class="vjs-dmn-col-link-badge">DRD</span>{{source.label}}</div>
+                } @else {
+                  <input class="vjs-dmn-col-name" aria-label="Input label" [ngModel]="col.label" (ngModelChange)="updateInput(col, {label: $event})"/>
+                }
+                @if (upstream().length || col.sourceNodeId) {
+                  <select class="vjs-dmn-col-source-select" aria-label="Input source" [ngModel]="source?.id || ''" (ngModelChange)="bind(col, $event)">
+                    <option value="">Computed FEEL expression</option>
+                    @for (v of upstream(); track v.id) {
+                      <option [value]="v.id" [disabled]="source !== v && !available().includes(v)">DRD: {{v.label}}</option>
+                    }
+                  </select>
+                }
+                <div class="vjs-dmn-col-meta">
+                  <input class="vjs-dmn-col-expr" placeholder="variable / FEEL" [readOnly]="!!source" [ngModel]="source?.expression ?? col.expression" (ngModelChange)="updateInput(col, {expression: $event})"/>
+                  <select class="vjs-dmn-col-type" aria-label="Input type" [disabled]="!!source" [ngModel]="source?.typeRef ?? col.typeRef" (ngModelChange)="updateInput(col, {typeRef: $event})">
+                    @for (type of types; track type) { <option [value]="type">{{type}}</option> }
+                  </select>
+                </div>
+                @if (t.inputs.length > 1) { <button class="vjs-dmn-col-remove" title="Remove input column" (click)="removeColumn('inputs', i)">×</button> }
+              </div>
+            </th>
+          }
+          @for (col of t.outputs; track col.id; let i = $index) {
+            <th class="vjs-dmn-col-output">
+              <div class="vjs-dmn-col-header-cell">
+                <input class="vjs-dmn-col-name" aria-label="Output label" [ngModel]="col.label" (ngModelChange)="updateOutput(col, {label: $event})"/>
+                <div class="vjs-dmn-col-meta">
+                  <input class="vjs-dmn-col-expr" aria-label="Output name" [ngModel]="col.name" (ngModelChange)="updateOutput(col, {name: $event})"/>
+                  <select class="vjs-dmn-col-type" aria-label="Output type" [ngModel]="col.typeRef" (ngModelChange)="updateOutput(col, {typeRef: $event})">
+                    @for (type of types; track type) { <option [value]="type">{{type}}</option> }
+                  </select>
+                </div>
+                @if (t.outputs.length > 1) { <button class="vjs-dmn-col-remove" title="Remove output column" (click)="removeColumn('outputs', i)">×</button> }
+              </div>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (rule of t.rules; track rule.id; let row = $index) {
+          <tr [class.is-matched-rule]="matched().has(rule.id)">
+            <td class="vjs-dmn-rule-index">{{row + 1}}</td>
+            @for (col of t.inputs; track col.id; let i = $index) {
+              <td class="vjs-dmn-cell-input"><input class="vjs-dmn-cell-field" [attr.aria-label]="col.label + ' rule ' + (row + 1)" [ngModel]="rule.inputEntries[i]" (ngModelChange)="edit(rule, 'inputEntries', $event, i)"/></td>
+            }
+            @for (col of t.outputs; track col.id; let i = $index) {
+              <td class="vjs-dmn-cell-output"><input class="vjs-dmn-cell-field" [attr.aria-label]="col.label + ' rule ' + (row + 1)" [ngModel]="rule.outputEntries[i]" (ngModelChange)="edit(rule, 'outputEntries', $event, i)"/></td>
+            }
+            <td class="vjs-dmn-cell-ann"><input class="vjs-dmn-cell-field is-annotation" placeholder="Note..." [ngModel]="rule.annotation" (ngModelChange)="edit(rule, 'annotation', $event)"/></td>
+            <td class="vjs-dmn-row-actions">
+              <button title="Move rule up" [disabled]="$first" (click)="moveRule(row, -1)">↑</button>
+              <button title="Move rule down" [disabled]="$last" (click)="moveRule(row, 1)">↓</button>
+              <button class="is-danger" title="Delete rule" (click)="removeRule(rule)">×</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <footer class="vjs-dmn-table-footer">FEEL examples include <code>-</code>, <code>[10..20]</code>, <code>&gt;= 100</code>, <code>"A", "B"</code> and <code>not("C")</code>.</footer>
+</div>

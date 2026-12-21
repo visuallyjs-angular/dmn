@@ -1,0 +1,293 @@
+{
+  "nodes": [
+    {
+      "id": "decision_approval",
+      "type": "decision",
+      "label": "Loan Approval",
+      "variableName": "loanApproval",
+      "logicType": "decisionTable",
+      "x": 380,
+      "y": 50,
+      "width": 190,
+      "height": 80,
+      "fill": "#ffffff",
+      "outline": "#4f46e5",
+      "color": "#0f172a",
+      "decisionTable": {
+        "hitPolicy": "FIRST",
+        "inputs": [
+          {
+            "id": "in_elig",
+            "sourceNodeId": "decision_eligibility",
+            "label": "Eligibility Check",
+            "expression": "eligibilityCheck",
+            "typeRef": "boolean"
+          },
+          {
+            "id": "in_risk",
+            "sourceNodeId": "decision_risk",
+            "label": "Risk Rating",
+            "expression": "riskRating",
+            "typeRef": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out_approval",
+            "label": "Decision",
+            "name": "loanApproval",
+            "typeRef": "string"
+          }
+        ],
+        "rules": [
+          {
+            "id": "r_app_1",
+            "inputEntries": ["false", "-"],
+            "outputEntries": ["\"Declined\""],
+            "annotation": "Applicant does not meet base eligibility"
+          },
+          {
+            "id": "r_app_2",
+            "inputEntries": ["true", "\"Low\""],
+            "outputEntries": ["\"Auto-Approved\""],
+            "annotation": "Fast-track approval for low-risk applicants"
+          },
+          {
+            "id": "r_app_3",
+            "inputEntries": ["true", "\"Medium\""],
+            "outputEntries": ["\"Manual Review\""],
+            "annotation": "Route to senior underwriter"
+          },
+          {
+            "id": "r_app_4",
+            "inputEntries": ["true", "\"High\""],
+            "outputEntries": ["\"Declined\""],
+            "annotation": "Exceeds risk tolerance"
+          }
+        ]
+      }
+    },
+    {
+      "id": "decision_eligibility",
+      "type": "decision",
+      "label": "Eligibility Check",
+      "variableName": "eligibilityCheck",
+      "logicType": "literalExpression",
+      "x": 160,
+      "y": 210,
+      "width": 190,
+      "height": 80,
+      "fill": "#ffffff",
+      "outline": "#4f46e5",
+      "color": "#0f172a",
+      "literalExpression": {
+        "variableName": "eligibilityCheck",
+        "typeRef": "boolean",
+        "text": "if applicantAge >= 21 and debtToIncome <= 45 then true else false"
+      }
+    },
+    {
+      "id": "decision_risk",
+      "type": "decision",
+      "label": "Risk Rating",
+      "variableName": "riskRating",
+      "logicType": "decisionTable",
+      "x": 580,
+      "y": 210,
+      "width": 190,
+      "height": 80,
+      "fill": "#ffffff",
+      "outline": "#4f46e5",
+      "color": "#0f172a",
+      "decisionTable": {
+        "hitPolicy": "UNIQUE",
+        "inputs": [
+          {
+            "id": "in_credit",
+            "sourceNodeId": "input_credit",
+            "label": "Credit Score",
+            "expression": "creditScore",
+            "typeRef": "number"
+          },
+          {
+            "id": "in_dti",
+            "sourceNodeId": "input_dti",
+            "label": "Debt-to-Income %",
+            "expression": "debtToIncome",
+            "typeRef": "number"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "out_risk",
+            "label": "Risk Rating",
+            "name": "riskRating",
+            "typeRef": "string"
+          }
+        ],
+        "rules": [
+          {
+            "id": "r_risk_1",
+            "inputEntries": [">= 740", "<= 30"],
+            "outputEntries": ["\"Low\""],
+            "annotation": "Prime credit profile"
+          },
+          {
+            "id": "r_risk_2",
+            "inputEntries": [">= 740", "> 30"],
+            "outputEntries": ["\"Medium\""],
+            "annotation": "Strong score but elevated DTI"
+          },
+          {
+            "id": "r_risk_3",
+            "inputEntries": ["[660..739]", "<= 36"],
+            "outputEntries": ["\"Medium\""],
+            "annotation": "Standard near-prime tier"
+          },
+          {
+            "id": "r_risk_4",
+            "inputEntries": ["[660..739]", "> 36"],
+            "outputEntries": ["\"High\""],
+            "annotation": "High DTI with mid-tier score"
+          },
+          {
+            "id": "r_risk_5",
+            "inputEntries": ["< 660", "-"],
+            "outputEntries": ["\"High\""],
+            "annotation": "Subprime credit score"
+          }
+        ]
+      }
+    },
+    {
+      "id": "input_age",
+      "type": "inputData",
+      "label": "Applicant Age",
+      "variableName": "applicantAge",
+      "dataType": "number",
+      "testValue": 34,
+      "x": 60,
+      "y": 380,
+      "width": 160,
+      "height": 54,
+      "fill": "#ecfdf5",
+      "outline": "#059669",
+      "color": "#064e3b"
+    },
+    {
+      "id": "input_dti",
+      "type": "inputData",
+      "label": "Debt-to-Income %",
+      "variableName": "debtToIncome",
+      "dataType": "number",
+      "testValue": 26,
+      "x": 360,
+      "y": 380,
+      "width": 170,
+      "height": 54,
+      "fill": "#ecfdf5",
+      "outline": "#059669",
+      "color": "#064e3b"
+    },
+    {
+      "id": "input_credit",
+      "type": "inputData",
+      "label": "Credit Score",
+      "variableName": "creditScore",
+      "dataType": "number",
+      "testValue": 760,
+      "x": 640,
+      "y": 380,
+      "width": 160,
+      "height": 54,
+      "fill": "#ecfdf5",
+      "outline": "#059669",
+      "color": "#064e3b"
+    },
+    {
+      "id": "bkm_scoring",
+      "type": "bkm",
+      "label": "Credit Scoring Model",
+      "expression": "creditScore * 0.7 - debtToIncome * 2.5",
+      "x": 850,
+      "y": 218,
+      "width": 180,
+      "height": 64,
+      "fill": "#f5f3ff",
+      "outline": "#7c3aed",
+      "color": "#2e1065"
+    },
+    {
+      "id": "ks_policy",
+      "type": "knowledgeSource",
+      "label": "Underwriting Policy 2026",
+      "authorityType": "Regulatory Policy",
+      "x": 680,
+      "y": 54,
+      "width": 180,
+      "height": 72,
+      "fill": "#fffbeb",
+      "outline": "#d97706",
+      "color": "#78350f"
+    },
+    {
+      "id": "ann_hint",
+      "type": "textAnnotation",
+      "label": "Click a Decision badge or top tab to edit its Table or FEEL Expression",
+      "x": 50,
+      "y": 54,
+      "width": 230,
+      "height": 70,
+      "fill": "rgba(248, 250, 252, 0.9)",
+      "outline": "#64748b",
+      "color": "#334155"
+    }
+  ],
+  "edges": [
+    {
+      "source": "input_age",
+      "target": "decision_eligibility",
+      "data": { "type": "informationRequirement" }
+    },
+    {
+      "source": "input_dti",
+      "target": "decision_eligibility",
+      "data": { "type": "informationRequirement" }
+    },
+    {
+      "source": "input_dti",
+      "target": "decision_risk",
+      "data": { "type": "informationRequirement" }
+    },
+    {
+      "source": "input_credit",
+      "target": "decision_risk",
+      "data": { "type": "informationRequirement" }
+    },
+    {
+      "source": "decision_eligibility",
+      "target": "decision_approval",
+      "data": { "type": "informationRequirement" }
+    },
+    {
+      "source": "decision_risk",
+      "target": "decision_approval",
+      "data": { "type": "informationRequirement" }
+    },
+    {
+      "source": "bkm_scoring",
+      "target": "decision_risk",
+      "data": { "type": "knowledgeRequirement" }
+    },
+    {
+      "source": "ks_policy",
+      "target": "decision_approval",
+      "data": { "type": "authorityRequirement" }
+    },
+    {
+      "source": "ann_hint",
+      "target": "decision_approval",
+      "data": { "type": "association" }
+    }
+  ]
+}
