@@ -8,6 +8,8 @@ ready: true
 
 Build Decision Model and Notation (DMN) diagrams with editable decision tables, literal expressions, configurable hit policies, support for a subset of FEEL expressions, interactive decision simulation and DMN XML import/export.
 
+> **For coding agents.** This guide explains how the starter works and where to make changes. If you already have it running, jump to [Architecture](#architecture).
+
 ## Architecture
 
 [App](src/app/app.ts) injects `VisuallyJsService` for access to the graph model. `useVisuallyJsUpdate` copies the model export into the `graph` signal. Computed signals derive `inputs`, `decisions` and the active decision from that snapshot. The `view` signal holds a decision id or an empty string for the canvas.
